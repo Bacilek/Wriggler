@@ -32,4 +32,4 @@ A "Twister on a phone" spinner for a 4 colors x 6 circles mat. Live at https://b
 - Title: struck "Twister" stacked over "Wriggler", "Spinner" beside them; the language button is an inline SVG flag (emoji flags fail on Windows).
 - Players always take turns when any are entered (no setting).
 - The countdown ticks softly every 2 s above 5 s, then speeds up.
-- Recorded names play through an `<audio>` element and are captured without echo cancellation or noise suppression, as a fix for garbled playback on a phone (not yet confirmed on the device).
+- Names are recorded as raw samples into 16 kHz WAV (ScriptProcessor, not MediaRecorder) and played through an `<audio>` element: MediaRecorder audio was unintelligible on Firefox for Android (Samsung Galaxy). Not yet confirmed fixed on the device.
