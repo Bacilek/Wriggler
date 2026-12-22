@@ -1,4 +1,4 @@
-# Twister Spinner
+# Wriggler Spinner
 
 Spinner for Twister (4 colors, 4 limbs) in a single `index.html`: no libraries, no server, no cookies, no external requests.
 
@@ -6,9 +6,9 @@ Spinner for Twister (4 colors, 4 limbs) in a single `index.html`: no libraries, 
 
 Open `index.html` in a browser and tap **Spin**.
 
-Settings (top right): player names, auto spin timer, spin duration (including instant), and sound. The language button switches between English and Czech.
+Settings (top right): player names, auto spin timer, spin duration (including instant), and sound. With players entered, they take turns. The microphone button records how a name should sound, and the recording is played when it is that player's turn. The flag button switches between English and Czech.
 
-Settings and player names are kept in the browser's `localStorage`.
+Settings, player names and recordings are kept in the browser's `localStorage` and never leave the device.
 
 Voice announcements use only voices installed on the device. Without one for the selected language, the game plays sounds only and says so.
 
