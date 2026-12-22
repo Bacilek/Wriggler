@@ -29,6 +29,7 @@ A "Twister on a phone" spinner for a 4 colors x 6 circles mat. Live at https://b
 - Default language is English, with a Czech switch.
 - Auto spin is off by default (the main button reads Spin until it is turned on).
 - Added: spinner wheel, player names, turns and elimination, spin duration, recorded player names.
-- Title reads "~~Twister~~ Wriggler Spinner"; the language button is an inline SVG flag (emoji flags fail on Windows).
+- Title: struck "Twister" stacked over "Wriggler", "Spinner" beside them; the language button is an inline SVG flag (emoji flags fail on Windows).
 - Players always take turns when any are entered (no setting).
 - The countdown ticks softly every 2 s above 5 s, then speeds up.
+- Recorded names play through an `<audio>` element and are captured without echo cancellation or noise suppression, as a fix for garbled playback on a phone (not yet confirmed on the device).

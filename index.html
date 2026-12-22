@@ -20,8 +20,10 @@
   .app { min-height:100vh; min-height:100dvh; max-width:520px; margin:0 auto; display:flex; flex-direction:column;
          gap:12px; padding:calc(10px + env(safe-area-inset-top)) 16px env(safe-area-inset-bottom); }
   header { display:flex; align-items:center; gap:8px; }
-  h1 { font-size:15px; font-weight:600; margin-right:auto; }
+  h1 { font-size:15px; font-weight:600; margin-right:auto; display:flex; align-items:center; gap:6px; line-height:1.15; }
+  h1 span { display:flex; flex-direction:column; align-items:center; }
   h1 s { opacity:.55; font-weight:400; }
+  h1 b { font-weight:700; }
 
   button { font:inherit; color:inherit; cursor:pointer; background:transparent; border:1px solid var(--line);
            border-radius:999px; min-height:40px; padding:8px 14px; }
@@ -92,7 +94,7 @@
 <body>
 <div class="app">
   <header>
-    <h1><s>Twister</s> Wriggler Spinner</h1>
+    <h1><span><s>Twister</s><b>Wriggler</b></span> Spinner</h1>
     <button id="lang" class="icon"></button>
     <button id="mute" class="icon"></button>
     <button id="openSettings" class="icon">
@@ -243,13 +245,19 @@ let winner = null;
 let frame = 0, timerFrame = 0;
 
 /* ---------- audio ---------- */
-let ctx = null, speechUnlocked = false;
+let ctx = null, speechUnlocked = false, clipUnlocked = false;
+const clipAudio = new Audio();
+const SILENCE = 'data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA==';
 
 function unlockAudio() {
   try {
     ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
     if (ctx.state !== 'running') ctx.resume();
   } catch (e) {}
+  if (!clipUnlocked) {                               // same for <audio>
+    clipAudio.src = SILENCE;
+    clipAudio.play().then(() => clipUnlocked = true, () => {});
+  }
   if (!speechUnlocked && window.speechSynthesis) {   // iOS needs the first speak() inside a tap
     speechSynthesis.speak(new SpeechSynthesisUtterance(''));
     speechUnlocked = true;
@@ -288,37 +296,31 @@ function say(text) {
   speechSynthesis.speak(u);
 }
 
-let speechTimer = 0, clipSource = null, speechId = 0;
+let speechTimer = 0, speechId = 0;
 
 function hush() {
   speechId++;
   clearTimeout(speechTimer);
-  if (clipSource) { clipSource.onended = null; clipSource.stop(); clipSource = null; }
+  clipAudio.onended = clipAudio.onerror = null;
+  clipAudio.pause();
   if (window.speechSynthesis) speechSynthesis.cancel();
 }
 
-// Recordings are data URLs; decoded by hand so nothing goes through fetch.
+// Recordings are data URLs, so playing them makes no request.
 function playClip(url, done) {
   const id = speechId;
-  const fail = () => { if (id === speechId) done(); };
-  try {
-    const bytes = Uint8Array.from(atob(url.split(',')[1]), c => c.charCodeAt(0));
-    ctx.decodeAudioData(bytes.buffer, buffer => {
-      if (id !== speechId) return;
-      clipSource = ctx.createBufferSource();
-      clipSource.buffer = buffer;
-      clipSource.connect(ctx.destination);
-      clipSource.onended = () => { clipSource = null; done(); };
-      clipSource.start();
-    }, fail);
-  } catch (e) { fail(); }
+  let finished = false;
+  const end = () => { if (!finished && id === speechId) { finished = true; done(); } };
+  clipAudio.onended = clipAudio.onerror = end;
+  clipAudio.src = url;
+  clipAudio.play().catch(end);
 }
 
 // A player with a recording is announced by it, and the device voice says only the rest.
 function speak(text, player) {
   if (!cfg.sound || !cfg.voice) return;
   hush();
-  const clip = ctx && player >= 0 ? cfg.clips[player] : null;
+  const clip = player >= 0 ? cfg.clips[player] : null;
   const name = players[player] ? players[player].name : '';
   speechTimer = setTimeout(() => {          // let the chime ring first
     if (clip) playClip(clip, () => say(text));
@@ -643,10 +645,10 @@ async function record(i, button) {
   recordPending = true;
   let stream = null;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ audio:true });
+    stream = await navigator.mediaDevices.getUserMedia({ audio:{ echoCancellation:false, noiseSuppression:false, autoGainControl:true } });
     if (!$('settings').open) return stream.getTracks().forEach(tr => tr.stop());
     const chunks = [];
-    const rec = new MediaRecorder(stream, { audioBitsPerSecond:32000 });
+    const rec = new MediaRecorder(stream);
     const player = cfg.names.length > i ? i : -1;
     rec.ondataavailable = e => chunks.push(e.data);
     rec.onstop = () => {
@@ -687,7 +689,7 @@ function buildNames() {
     del.onclick = () => { if (recorder) return stopRecording(); cfg.names.splice(i, 1); cfg.clips.splice(i, 1); players.splice(i, 1); current = -1; save(); buildNames(); };
     const mic = iconButton(ICONS.mic, t.record, () => record(i, mic));
     row.append(input, mic);
-    if (cfg.clips[i]) row.append(iconButton(ICONS.play, t.play, () => { unlockAudio(); hush(); if (ctx) playClip(cfg.clips[i], () => {}); }));
+    if (cfg.clips[i]) row.append(iconButton(ICONS.play, t.play, () => { unlockAudio(); hush(); playClip(cfg.clips[i], () => {}); }));
     row.append(del);
     return row;
   }));
