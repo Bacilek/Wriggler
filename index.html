@@ -1,0 +1,655 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6f6f4">
+<title>Twister Spinner</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { --bg:#f6f6f4; --fg:#1a1a1a; --line:color-mix(in srgb, var(--fg) 22%, transparent); }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  [hidden] { display:none !important; }
+  body { background:var(--bg); color:var(--fg); font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+         transition:background-color .25s, color .25s; -webkit-tap-highlight-color:transparent; }
+  body[data-color="red"]    { --bg:#c62828; --fg:#fff; }
+  body[data-color="blue"]   { --bg:#1565c0; --fg:#fff; }
+  body[data-color="yellow"] { --bg:#ffd600; --fg:#1a1a1a; }
+  body[data-color="green"]  { --bg:#2e7d32; --fg:#fff; }
+
+  .app { min-height:100vh; min-height:100dvh; max-width:520px; margin:0 auto; display:flex; flex-direction:column;
+         gap:12px; padding:calc(10px + env(safe-area-inset-top)) 16px env(safe-area-inset-bottom); }
+  header { display:flex; align-items:center; gap:8px; }
+  h1 { font-size:15px; font-weight:600; margin-right:auto; }
+
+  button { font:inherit; color:inherit; cursor:pointer; background:transparent; border:1px solid var(--line);
+           border-radius:999px; min-height:40px; padding:8px 14px; }
+  button:focus-visible, input:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
+  .icon { width:40px; padding:0; display:grid; place-items:center; }
+  .icon svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+
+  .result { text-align:center; min-height:124px; display:flex; flex-direction:column; justify-content:center; gap:2px; }
+  #who { font-size:18px; font-weight:600; min-height:24px; overflow-wrap:anywhere; }
+  #part { font-size:clamp(34px,11vw,56px); font-weight:800; line-height:1.05; letter-spacing:-.02em; text-transform:uppercase; }
+  #colorName { font-size:clamp(24px,7vw,36px); font-weight:600; text-transform:uppercase; min-height:1.3em; }
+
+  .wheel { align-self:center; width:min(100%, 39vh); width:min(100%, 39dvh); min-width:240px; aspect-ratio:1; background:#fff;
+           border-radius:24px; padding:6px; box-shadow:0 2px 16px rgba(0,0,0,.1); border:0; cursor:pointer; }
+  .wheel svg { width:100%; height:100%; display:block; }
+  .wheel text { font-size:8.5px; font-weight:700; fill:#1a1a1a; text-transform:uppercase; letter-spacing:.03em; }
+  .seg { stroke:#fff; stroke-width:1.2; transition:opacity .2s; }
+  .wheel.done .seg:not(.hit) { opacity:.22; }
+
+  .bar { height:6px; border-radius:3px; background:var(--line); overflow:hidden; visibility:hidden; }
+  .bar.on { visibility:visible; }
+  .bar i { display:block; height:100%; background:currentColor; transform-origin:left; }
+  #secs { text-align:center; font-variant-numeric:tabular-nums; font-size:14px; min-height:18px; margin-top:-6px; }
+
+  .players { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; }
+  .players button.now { border:2px solid currentColor; font-weight:700; }
+  .players button.out { opacity:.45; text-decoration:line-through; }
+  .hint { width:100%; text-align:center; font-size:12px; opacity:.75; }
+
+  .controls { position:sticky; bottom:0; margin-top:auto; padding:6px 0 10px; background:var(--bg);
+              display:flex; flex-direction:column; gap:10px; transition:background-color .25s; }
+  #note:empty { display:none; }
+  .primary { min-height:60px; font-size:20px; font-weight:700; background:var(--fg); color:var(--bg); border-color:var(--fg); }
+  .row { display:flex; gap:10px; }
+  .row button { flex:1; }
+  #note { font-size:13px; text-align:center; }
+
+  .rules { max-width:520px; margin:0 auto; padding:16px 20px 32px; font-size:14px; line-height:1.55; }
+  .rules h2 { font-size:15px; margin-bottom:6px; }
+  .rules ul { padding-left:18px; }
+
+  dialog { margin:auto; width:min(94vw,440px); max-height:90dvh; border:0; border-radius:20px; padding:0;
+           background:#fff; color:#1a1a1a; --fg:#1a1a1a; --bg:#fff; }
+  dialog::backdrop { background:rgba(0,0,0,.45); }
+  .sheet { padding:20px; display:flex; flex-direction:column; gap:18px; }
+  .sheet h2 { font-size:18px; }
+  fieldset { border:0; }
+  legend { font-size:13px; font-weight:600; margin-bottom:8px; }
+  .seg-ctl { display:flex; flex-wrap:wrap; gap:6px; }
+  .seg-ctl label { flex:1; min-width:52px; }
+  .seg-ctl input { position:absolute; opacity:0; width:1px; height:1px; }
+  .seg-ctl span { display:block; text-align:center; padding:9px 6px; border:1px solid var(--line); border-radius:10px; cursor:pointer; font-size:14px; }
+  .seg-ctl input:checked + span { background:#1a1a1a; color:#fff; border-color:#1a1a1a; }
+  .seg-ctl input:focus-visible + span { outline:2px solid #1a1a1a; outline-offset:2px; }
+  .check { display:flex; align-items:center; gap:10px; min-height:36px; font-size:15px; }
+  .check input { width:20px; height:20px; accent-color:#1a1a1a; }
+  .name { display:flex; gap:8px; margin-bottom:8px; }
+  .name input { flex:1; min-width:0; font:inherit; padding:8px 12px; border:1px solid var(--line); border-radius:10px; }
+  dialog .primary { min-height:48px; font-size:16px; }
+
+  @media (prefers-reduced-motion: reduce) { body, .seg { transition:none; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Twister Spinner</h1>
+    <button id="lang"></button>
+    <button id="mute" class="icon"></button>
+    <button id="openSettings" class="icon">
+      <svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
+    </button>
+  </header>
+
+  <div class="result" aria-live="polite">
+    <div id="who"></div>
+    <div id="part"></div>
+    <div id="colorName"></div>
+  </div>
+
+  <button class="wheel" id="wheel">
+    <svg viewBox="0 0 200 200" aria-hidden="true">
+      <g id="segments"></g>
+      <g id="labels"></g>
+      <g id="needle">
+        <path d="M100 26 L106 100 L100 120 L94 100 Z" fill="#1a1a1a" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/>
+      </g>
+      <circle cx="100" cy="100" r="8" fill="#fff" stroke="#1a1a1a" stroke-width="3"/>
+    </svg>
+  </button>
+
+  <div class="bar" id="bar"><i id="fill"></i></div>
+  <div id="secs"></div>
+  <div class="players" id="players"></div>
+
+  <div class="controls">
+    <p id="note" role="status"></p>
+    <button id="main" class="primary"></button>
+    <div class="row">
+      <button id="next"></button>
+      <button id="newGame"></button>
+      <button id="voiceBtn"></button>
+    </div>
+  </div>
+</div>
+
+<section class="rules">
+  <h2 data-t="rulesTitle"></h2>
+  <ul id="rules"></ul>
+</section>
+
+<dialog id="settings">
+  <form method="dialog" class="sheet">
+    <h2 data-t="settings"></h2>
+    <fieldset>
+      <legend data-t="players"></legend>
+      <div id="names"></div>
+      <button type="button" id="addPlayer" data-t="addPlayer"></button>
+      <label class="check"><input type="checkbox" id="turns"><span data-t="turns"></span></label>
+    </fieldset>
+    <fieldset>
+      <legend data-t="autoTimer"></legend>
+      <div class="seg-ctl" id="autoCtl"></div>
+    </fieldset>
+    <fieldset>
+      <legend data-t="spinTime"></legend>
+      <div class="seg-ctl" id="spinCtl"></div>
+    </fieldset>
+    <fieldset>
+      <legend data-t="audio"></legend>
+      <label class="check"><input type="checkbox" id="sound"><span data-t="soundAll"></span></label>
+      <label class="check"><input type="checkbox" id="spinSound"><span data-t="spinSound"></span></label>
+      <label class="check"><input type="checkbox" id="timerSound"><span data-t="timerSound"></span></label>
+      <label class="check"><input type="checkbox" id="voice"><span data-t="voice"></span></label>
+    </fieldset>
+    <button class="primary" data-t="done"></button>
+  </form>
+</dialog>
+
+<script>
+'use strict';
+
+const T = {
+  en: {
+    parts: { LH:['Left','hand'], RH:['Right','hand'], LF:['Left','foot'], RF:['Right','foot'] },
+    colors: { red:'Red', blue:'Blue', yellow:'Yellow', green:'Green' },
+    say: { red:'on red', blue:'on blue', yellow:'on yellow', green:'on green' },
+    spin:'Spin', start:'Start', pause:'Pause', resume:'Resume', next:'Next now', newGame:'New game',
+    voiceOn:'Voice on', voiceOff:'Voice off', ready:'Ready?', wins:'wins!', winner:'Winner',
+    settings:'Settings', players:'Players', addPlayer:'+ Add player', player:'Player', remove:'Remove',
+    turns:'Take turns (one player per spin)', autoTimer:'Auto spin every', off:'Off', spinTime:'Spin duration',
+    instant:'Instant', audio:'Sound', soundAll:'All sound', spinSound:'Spinning', timerSound:'Countdown',
+    voice:'Voice announcement', done:'Done', mute:'Mute', unmute:'Unmute', open:'Settings',
+    outHint:'Tap a name when that player falls. Tap again to bring them back.',
+    noVoice:'No English voice on this device, using sounds only.',
+    lang:'CZ', langLabel:'Přepnout do češtiny',
+    rulesTitle:'Rules',
+    rules:['Put the called limb on a circle of the called color.',
+           'Only one limb per circle.',
+           'If you fall, or touch the floor with a knee or elbow, you are out.',
+           'The last player standing wins.']
+  },
+  cs: {
+    parts: { LH:['Levá','ruka'], RH:['Pravá','ruka'], LF:['Levá','noha'], RF:['Pravá','noha'] },
+    colors: { red:'Červená', blue:'Modrá', yellow:'Žlutá', green:'Zelená' },
+    say: { red:'na červenou', blue:'na modrou', yellow:'na žlutou', green:'na zelenou' },
+    spin:'Roztočit', start:'Start', pause:'Pauza', resume:'Pokračovat', next:'Další hned', newGame:'Nová hra',
+    voiceOn:'Hlas zapnutý', voiceOff:'Hlas vypnutý', ready:'Připraveni?', wins:'vyhrává!', winner:'Vítěz',
+    settings:'Nastavení', players:'Hráči', addPlayer:'+ Přidat hráče', player:'Hráč', remove:'Odebrat',
+    turns:'Střídat hráče (jeden hráč na jedno otočení)', autoTimer:'Automaticky točit každých', off:'Vypnuto', spinTime:'Doba otáčení',
+    instant:'Ihned', audio:'Zvuk', soundAll:'Veškerý zvuk', spinSound:'Otáčení', timerSound:'Časomíra',
+    voice:'Hlasové vyhlášení', done:'Hotovo', mute:'Ztlumit', unmute:'Zapnout zvuk', open:'Nastavení',
+    outHint:'Když hráč spadne, klepni na jeho jméno. Dalším klepnutím ho vrátíš.',
+    noVoice:'Na zařízení není český hlas, hraje jen zvuk.',
+    lang:'EN', langLabel:'Switch to English',
+    rulesTitle:'Pravidla',
+    rules:['Vyhlášenou končetinu polož na pole vyhlášené barvy.',
+           'Na jednom poli smí být jen jedna končetina.',
+           'Kdo spadne nebo se dotkne země kolenem či loktem, vypadává.',
+           'Vyhrává poslední hráč ve hře.']
+  }
+};
+
+const PARTS = ['RH','RF','LF','LH'];            // quadrants clockwise from 12 o'clock
+const COLORS = ['red','blue','yellow','green']; // order inside each quadrant
+const HEX = { red:'#c62828', blue:'#1565c0', yellow:'#ffd600', green:'#2e7d32' };
+const SEG = 360 / 16;
+const STORE = 'twister-spinner';
+const $ = id => document.getElementById(id);
+
+const cfg = { lang:'en', names:[], turns:true, auto:0, spin:2, sound:true, spinSound:true, timerSound:true, voice:true };
+try { Object.assign(cfg, JSON.parse(localStorage.getItem(STORE)) || {}); } catch (e) {}
+const save = () => { try { localStorage.setItem(STORE, JSON.stringify(cfg)); } catch (e) {} };
+
+let players = [];        // {name, out}
+let current = -1;        // index of the player the shown result belongs to
+let result = null;       // segment 0..15
+let angle = 0;
+let spinning = false;
+let running = false;     // auto timer is counting (or will count after the spin)
+let started = false;     // auto game has been started at least once
+let remaining = 0;       // ms left on the countdown
+let nextBeep = 0;        // remaining ms at which the next countdown beep fires
+let winner = null;
+let frame = 0, timerFrame = 0;
+
+/* ---------- audio ---------- */
+let ctx = null, speechUnlocked = false;
+
+function unlockAudio() {
+  try {
+    ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+    if (ctx.state !== 'running') ctx.resume();
+  } catch (e) {}
+  if (!speechUnlocked && window.speechSynthesis) {   // iOS needs the first speak() inside a tap
+    speechSynthesis.speak(new SpeechSynthesisUtterance(''));
+    speechUnlocked = true;
+  }
+}
+
+function tone(freq, dur, type = 'sine', vol = .2, delay = 0) {
+  if (!cfg.sound || !ctx) return;
+  const t = ctx.currentTime + delay;
+  const osc = ctx.createOscillator(), gain = ctx.createGain();
+  osc.type = type;
+  osc.frequency.value = freq;
+  gain.gain.setValueAtTime(vol, t);
+  gain.gain.exponentialRampToValueAtTime(.001, t + dur);
+  osc.connect(gain).connect(ctx.destination);
+  osc.start(t);
+  osc.stop(t + dur);
+}
+
+const tick = () => { if (cfg.spinSound) tone(1700, .03, 'square', .07); };
+const chime = () => { tone(660, .18, 'triangle', .25); tone(990, .3, 'triangle', .25, .12); };
+const fanfare = () => [523, 659, 784, 1047].forEach((f, i) => tone(f, .35, 'triangle', .25, i * .14));
+
+// Only on-device voices: network voices would send the text to an external server.
+function findVoice() {
+  if (!window.speechSynthesis) return null;
+  return speechSynthesis.getVoices().find(v => v.localService && v.lang.toLowerCase().startsWith(cfg.lang)) || null;
+}
+
+function speak(text) {
+  if (!cfg.sound || !cfg.voice) return;
+  const voice = findVoice();
+  if (!voice) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.voice = voice;
+  u.lang = voice.lang;
+  setTimeout(() => speechSynthesis.speak(u), 250);   // let the chime ring first
+}
+
+const hush = () => { if (window.speechSynthesis) speechSynthesis.cancel(); };
+
+/* ---------- wake lock ---------- */
+let lock = null;
+async function keepAwake() {
+  try {
+    if (!lock || lock.released) lock = await navigator.wakeLock.request('screen');
+  } catch (e) {}
+}
+
+/* ---------- wheel ---------- */
+function svg(tag, attrs, parent) {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const k in attrs) el.setAttribute(k, attrs[k]);
+  parent.appendChild(el);
+  return el;
+}
+
+const segEls = [];
+function drawWheel() {
+  const pt = (deg, r) => {
+    const a = (deg - 90) * Math.PI / 180;
+    return `${100 + r * Math.cos(a)} ${100 + r * Math.sin(a)}`;
+  };
+  for (let i = 0; i < 16; i++) {
+    segEls.push(svg('path', {
+      d: `M100 100 L${pt(i * SEG, 96)} A96 96 0 0 1 ${pt((i + 1) * SEG, 96)} Z`,
+      fill: HEX[COLORS[i % 4]], class: 'seg'
+    }, $('segments')));
+  }
+  svg('path', { d:'M100 4 V196 M4 100 H196', stroke:'#fff', 'stroke-width':4 }, $('segments'));
+}
+
+function drawLabels() {
+  const g = $('labels');
+  g.textContent = '';
+  const corners = { LH:[3, 11, 'start'], RH:[197, 11, 'end'], LF:[3, 186, 'start'], RF:[197, 186, 'end'] };
+  for (const [part, [x, y, anchor]] of Object.entries(corners)) {
+    const text = svg('text', { x, y, 'text-anchor':anchor }, g);
+    T[cfg.lang].parts[part].forEach((word, i) => svg('tspan', { x, dy: i ? 10 : 0 }, text).textContent = word);
+  }
+}
+
+const setNeedle = a => $('needle').setAttribute('transform', `rotate(${a} 100 100)`);
+
+/* ---------- game ---------- */
+const alive = () => players.filter(p => !p.out);
+
+function syncPlayers() {
+  const names = cfg.names.map((n, i) => n.trim() || `${T[cfg.lang].player} ${i + 1}`);
+  players = names.map((name, i) => ({ name, out: players[i] ? players[i].out : false }));
+  if (current >= players.length) current = -1;
+}
+
+function nextPlayer() {
+  for (let step = 1; step <= players.length; step++) {
+    const i = (current + step) % players.length;
+    if (!players[i].out) return i;
+  }
+  return -1;
+}
+
+function announcement() {
+  const t = T[cfg.lang];
+  const who = cfg.turns && players[current] ? players[current].name + ', ' : '';
+  return `${who}${t.parts[PARTS[result >> 2]].join(' ')} ${t.say[COLORS[result % 4]]}`;
+}
+
+function spin() {
+  if (spinning || winner) return;
+  unlockAudio();
+  keepAwake();
+  hush();
+  stopCountdown();
+
+  let target;
+  do target = Math.floor(Math.random() * 16); while (target === result);
+
+  const from = angle % 360;
+  const end = target * SEG + SEG / 2 + (Math.random() - .5) * SEG * .7;
+  const duration = cfg.spin * 1000;
+  const to = from + ((end - from) % 360 + 360) % 360 + 360 * Math.max(2, Math.round(cfg.spin * 1.5));
+
+  spinning = true;
+  result = null;
+  render();
+
+  const finish = () => {
+    spinning = false;
+    angle = end;
+    setNeedle(angle);
+    result = target;
+    if (players.length && cfg.turns) current = nextPlayer();
+    render();
+    chime();
+    speak(announcement());
+    remaining = cfg.auto * 1000;
+    if (cfg.auto && running) startCountdown(remaining);
+    drawCountdown();
+  };
+
+  if (!duration) return finish();
+
+  const t0 = performance.now();
+  let lastSeg = Math.floor(from / SEG), lastTick = 0;
+  const step = now => {
+    const p = Math.min(1, Math.max(0, (now - t0) / duration));
+    const a = from + (to - from) * (1 - Math.pow(1 - p, 3));
+    setNeedle(a);
+    const seg = Math.floor(a / SEG);
+    if (seg !== lastSeg && now - lastTick > 45) { tick(); lastSeg = seg; lastTick = now; }
+    if (p < 1) frame = requestAnimationFrame(step); else finish();
+  };
+  frame = requestAnimationFrame(step);
+}
+
+/* ---------- countdown ---------- */
+function startCountdown(ms) {
+  stopCountdown();
+  remaining = ms;
+  nextBeep = Math.min(5000, Math.ceil(ms / 1000) * 1000 - 1000);
+  let last = performance.now();
+  const step = now => {
+    remaining -= Math.max(0, now - last);
+    last = now;
+    if (remaining <= 0) return spin();
+    if (remaining <= nextBeep) {
+      // faster and higher as time runs out
+      if (cfg.timerSound) tone(520 + (5000 - nextBeep) * .12, .09, 'square', .12);
+      nextBeep -= nextBeep > 3000 ? 1000 : nextBeep > 1500 ? 500 : 250;
+    }
+    drawCountdown();
+    timerFrame = requestAnimationFrame(step);
+  };
+  drawCountdown();
+  timerFrame = requestAnimationFrame(step);
+}
+
+function stopCountdown() { cancelAnimationFrame(timerFrame); }
+
+function drawCountdown() {
+  const on = cfg.auto > 0 && !spinning && !winner && started && result !== null;
+  $('bar').classList.toggle('on', on);
+  $('fill').style.transform = `scaleX(${on ? Math.max(0, remaining / (cfg.auto * 1000)) : 0})`;
+  $('secs').textContent = on ? `${Math.ceil(remaining / 1000)} s` : '';
+}
+
+function pause() {
+  running = false;
+  stopCountdown();
+  render();
+}
+
+function mainAction() {
+  if (!cfg.auto) return spin();
+  unlockAudio();
+  if (running) return pause();
+  running = true;
+  if (started && remaining > 0 && result !== null && !spinning) {
+    keepAwake();
+    const left = remaining;
+    startCountdown(left);
+    render();
+  } else {
+    started = true;
+    if (spinning) render(); else spin();
+  }
+}
+
+function toggleOut(i) {
+  unlockAudio();
+  players[i].out = !players[i].out;
+  const left = alive();
+  if (players.length > 1 && left.length === 1) {
+    winner = left[0];
+    running = false;
+    cancelAnimationFrame(frame);
+    spinning = false;
+    stopCountdown();
+    hush();
+    fanfare();
+    speak(`${winner.name} ${T[cfg.lang].wins}`);
+  } else {
+    winner = null;
+  }
+  render();
+}
+
+function newGame() {
+  cancelAnimationFrame(frame);
+  stopCountdown();
+  hush();
+  players.forEach(p => p.out = false);
+  current = -1;
+  result = winner = null;
+  spinning = running = started = false;
+  remaining = 0;
+  render();
+}
+
+/* ---------- rendering ---------- */
+function render() {
+  const t = T[cfg.lang];
+  const color = result === null || winner ? '' : COLORS[result % 4];
+  document.body.dataset.color = color;
+  document.querySelector('meta[name="theme-color"]').content = color ? HEX[color] : '#f6f6f4';
+
+  if (winner) {
+    $('who').textContent = t.winner;
+    $('part').textContent = winner.name;
+    $('colorName').textContent = '';
+  } else if (result !== null) {
+    $('who').textContent = cfg.turns && players[current] ? players[current].name : '';
+    $('part').textContent = t.parts[PARTS[result >> 2]].join(' ');
+    $('colorName').textContent = t.colors[color];
+  } else {
+    const up = players.length && cfg.turns ? players[nextPlayer()] : null;
+    $('who').textContent = up ? up.name : '';
+    $('part').textContent = spinning ? '…' : t.ready;
+    $('colorName').textContent = '';
+  }
+
+  $('wheel').classList.toggle('done', !!color);
+  segEls.forEach((el, i) => el.classList.toggle('hit', i === result));
+
+  $('players').replaceChildren(...players.map((p, i) => {
+    const b = document.createElement('button');
+    b.textContent = p.name;
+    b.className = p.out ? 'out' : (i === current && cfg.turns && result !== null ? 'now' : '');
+    b.setAttribute('aria-pressed', p.out);
+    b.onclick = () => toggleOut(i);
+    return b;
+  }));
+  if (players.length) {
+    const hint = document.createElement('p');
+    hint.className = 'hint';
+    hint.textContent = t.outHint;
+    $('players').append(hint);
+  }
+
+  $('main').textContent = winner ? t.newGame : !cfg.auto ? t.spin : running ? t.pause : started ? t.resume : t.start;
+  $('main').disabled = spinning && !cfg.auto;
+  $('next').textContent = t.next;
+  $('next').hidden = !cfg.auto || !!winner;
+  $('next').disabled = spinning;
+  $('newGame').textContent = t.newGame;
+  $('newGame').hidden = !players.length || !!winner;
+  $('voiceBtn').textContent = cfg.voice && cfg.sound ? t.voiceOn : t.voiceOff;
+  $('voiceBtn').setAttribute('aria-pressed', cfg.voice && cfg.sound);
+  $('note').textContent = voiceMissing() ? t.noVoice : '';
+
+  $('mute').innerHTML = `<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="${cfg.sound ? 'M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12' : 'M16 9l6 6M22 9l-6 6'}"/></svg>`;
+  $('mute').setAttribute('aria-label', cfg.sound ? t.mute : t.unmute);
+  drawCountdown();
+}
+
+// Voices load asynchronously, so give them a moment before reporting one as missing.
+let voicesSettled = false;
+const voiceMissing = () => voicesSettled && cfg.sound && cfg.voice && !findVoice();
+
+function applyLanguage() {
+  const t = T[cfg.lang];
+  document.documentElement.lang = cfg.lang;
+  document.querySelectorAll('[data-t]').forEach(el => el.textContent = t[el.dataset.t]);
+  $('lang').textContent = t.lang;
+  $('lang').setAttribute('aria-label', t.langLabel);
+  $('openSettings').setAttribute('aria-label', t.open);
+  $('wheel').setAttribute('aria-label', t.spin);
+  $('rules').replaceChildren(...t.rules.map(r => Object.assign(document.createElement('li'), { textContent: r })));
+  drawLabels();
+  syncPlayers();
+  buildOptions();
+  render();
+}
+
+/* ---------- settings ---------- */
+function buildOptions() {
+  const t = T[cfg.lang];
+  const group = (id, key, options) => {
+    $(id).replaceChildren(...options.map(([value, text]) => {
+      const label = document.createElement('label');
+      const input = Object.assign(document.createElement('input'), { type:'radio', name:key, checked: cfg[key] === value });
+      input.onchange = () => { cfg[key] = value; save(); };
+      label.append(input, Object.assign(document.createElement('span'), { textContent: text }));
+      return label;
+    }));
+  };
+  group('autoCtl', 'auto', [[0, t.off], [5, '5 s'], [8, '8 s'], [10, '10 s'], [15, '15 s']]);
+  group('spinCtl', 'spin', [[0, t.instant], [1, '1 s'], [2, '2 s'], [3, '3 s'], [5, '5 s']]);
+}
+
+function buildNames() {
+  const t = T[cfg.lang];
+  $('names').replaceChildren(...cfg.names.map((name, i) => {
+    const row = document.createElement('div');
+    row.className = 'name';
+    const input = Object.assign(document.createElement('input'), { value:name, placeholder:`${t.player} ${i + 1}`, maxLength:20 });
+    input.oninput = () => { cfg.names[i] = input.value; save(); };
+    input.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('addPlayer').click(); } };
+    const del = Object.assign(document.createElement('button'), { type:'button', textContent:'×', className:'icon' });
+    del.setAttribute('aria-label', t.remove);
+    del.onclick = () => { cfg.names.splice(i, 1); players.splice(i, 1); current = -1; save(); buildNames(); };
+    row.append(input, del);
+    return row;
+  }));
+  $('addPlayer').hidden = cfg.names.length >= 12;
+}
+
+$('addPlayer').onclick = () => {
+  if (cfg.names.length >= 12) return;
+  cfg.names.push('');
+  save();
+  buildNames();
+  $('names').lastElementChild.querySelector('input').focus();
+};
+
+for (const key of ['turns', 'sound', 'spinSound', 'timerSound', 'voice']) {
+  $(key).onchange = e => { cfg[key] = e.target.checked; save(); };
+}
+
+let autoBefore = 0;
+$('openSettings').onclick = () => {
+  autoBefore = cfg.auto;
+  pause();
+  buildNames();
+  buildOptions();
+  for (const key of ['turns', 'sound', 'spinSound', 'timerSound', 'voice']) $(key).checked = cfg[key];
+  $('settings').showModal();
+};
+
+$('settings').onclose = () => {
+  if (autoBefore !== cfg.auto) { started = false; remaining = 0; }
+  syncPlayers();
+  winner = players.length > 1 && alive().length === 1 ? alive()[0] : null;
+  render();
+};
+
+/* ---------- controls ---------- */
+$('main').onclick = () => winner ? newGame() : mainAction();
+$('wheel').onclick = () => {
+  if (cfg.auto && !running) mainAction(); else spin();
+};
+$('next').onclick = () => {
+  unlockAudio();
+  if (!started) { started = true; running = true; }
+  spin();
+};
+$('newGame').onclick = newGame;
+$('mute').onclick = () => { cfg.sound = !cfg.sound; if (!cfg.sound) hush(); else unlockAudio(); save(); render(); };
+$('voiceBtn').onclick = () => {
+  const on = !(cfg.voice && cfg.sound);
+  cfg.voice = on;
+  if (on) { cfg.sound = true; unlockAudio(); } else hush();
+  save();
+  render();
+};
+$('lang').onclick = () => { cfg.lang = cfg.lang === 'en' ? 'cs' : 'en'; hush(); save(); applyLanguage(); };
+
+document.addEventListener('keydown', e => {
+  if ((e.code !== 'Space' && e.code !== 'Enter') || e.repeat || $('settings').open) return;
+  if (e.target.closest('button, input')) return;   // native activation handles these
+  e.preventDefault();
+  $('main').click();
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { if (running) pause(); }
+  else if (started) keepAwake();
+});
+
+if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => render();
+setTimeout(() => { voicesSettled = true; render(); }, 1500);
+
+drawWheel();
+applyLanguage();
+</script>
+</body>
+</html>
