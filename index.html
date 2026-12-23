@@ -674,7 +674,7 @@ async function record(i, button) {
   };
   try {
     rc = new (window.AudioContext || window.webkitAudioContext)();   // created inside the tap
-    stream = await navigator.mediaDevices.getUserMedia({ audio:true });
+    stream = await navigator.mediaDevices.getUserMedia({ audio:{ echoCancellation:false, noiseSuppression:false, autoGainControl:false } });
     if (!$('settings').open) return release();
     await rc.resume();
     const source = rc.createMediaStreamSource(stream);
